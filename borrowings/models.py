@@ -44,11 +44,11 @@ class Borrowing(models.Model):
     class Meta:
         constraints = [
             CheckConstraint(
-                check=Q(expected_return_date__gt=F("borrow_date")),
+                condition=Q(expected_return_date__gt=F("borrow_date")),
                 name="expected_after_borrow_date",
             ),
             CheckConstraint(
-                check=Q(actual_return_date__isnull=True)
+                condition=Q(actual_return_date__isnull=True)
                 | Q(actual_return_date__gt=F("borrow_date")),
                 name="actual_after_borrow_date",
             ),
