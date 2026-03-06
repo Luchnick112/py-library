@@ -167,3 +167,6 @@ CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:5173",
     "http://localhost:5173",
 ]
+
+TELEGRAM_BOT_TOKEN = "1234567890:AAHhdfkjsdfhksjdfhksjdfhksjdfhks"
+TELEGRAM_CHAT_ID = "7768237431"
