@@ -1,5 +1,8 @@
+import datetime
+
 from django.conf import settings
 from django.db.models import F, Q, CheckConstraint
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -20,7 +23,8 @@ class Borrowing(models.Model):
         return f"Borrowed {self.book.title} by {self.user.email} on {self.borrow_date}"
 
     def clean(self):
-        if self.expected_return_date <= self.borrow_date:
+        borrow_date = self.borrow_date or timezone.now().date()
+        if self.expected_return_date <= borrow_date:
             raise ValidationError(
                 {
                     "expected_return_date": _(
@@ -28,7 +32,7 @@ class Borrowing(models.Model):
                     )
                 }
             )
-        if self.actual_return_date and self.actual_return_date <= self.borrow_date:
+        if self.actual_return_date and self.actual_return_date < borrow_date:
             raise ValidationError(
                 {
                     "actual_return_date": _(
@@ -36,6 +40,8 @@ class Borrowing(models.Model):
                     )
                 }
             )
+        if isinstance(self.actual_return_date, datetime.datetime):
+            self.actual_return_date = self.actual_return_date.date()
 
     def save(self, *args, **kwargs):
         self.full_clean()
@@ -49,7 +55,7 @@ class Borrowing(models.Model):
             ),
             CheckConstraint(
                 condition=Q(actual_return_date__isnull=True)
-                | Q(actual_return_date__gt=F("borrow_date")),
+                | Q(actual_return_date__gte=F("borrow_date")),
                 name="actual_after_borrow_date",
             ),
         ]

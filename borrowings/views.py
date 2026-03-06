@@ -1,3 +1,79 @@
-from django.shortcuts import render
+from django.db import transaction
+from django.utils import timezone
+from rest_framework import viewsets, status
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 
-# Create your views here.
+from borrowings.models import Borrowing
+from borrowings.serializers import BorrowingSerializer, BorrowingCreateSerializer
+
+
+class BorrowingsViewSet(viewsets.ModelViewSet):
+    serializer_class = BorrowingSerializer
+    queryset = Borrowing.objects.select_related("user", "book")
+    permission_classes = [IsAuthenticated]
+
+    def get_serializer_class(self, *args, **kwargs):
+        if self.action in ("list", "retrieve"):
+            return BorrowingSerializer
+        return BorrowingCreateSerializer
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = self.queryset.all()
+        user_id = self.request.query_params.get("user_id")
+        is_active = self.request.query_params.get("is_active")
+        if is_active == "true":
+            queryset = queryset.filter(actual_return_date__isnull=True)
+        if is_active == "false":
+            queryset = queryset.filter(actual_return_date__isnull=False)
+
+        if user.is_staff:
+            if user_id:
+                return queryset.filter(user_id=user_id)
+            return queryset
+        return queryset.filter(user=user)
+
+    def perform_create(self, serializer):
+        with transaction.atomic():
+            book = serializer.validated_data["book"]
+            if book.inventory < 1:
+                raise ValidationError("This book is currently unavailable.")
+            book.inventory -= 1
+            book.save()
+            borrowing = serializer.save(user=self.request.user, book=book)
+
+            message = (
+                f"📚 <b>New Borrowing</b>\n"
+                f"👤 User: {borrowing.user.email}\n"
+                f"📖 Book: {borrowing.book.title}\n"
+                f"📅 Borrowed: {borrowing.borrow_date}\n"
+                f"📆 Expected return: {borrowing.expected_return_date}"
+            )
+
+    @action(
+        detail=True,
+        methods=["post"],
+        permission_classes=[IsAuthenticated],
+        url_path="return",
+    )
+    def return_act(self, request, *args, **kwargs):
+        borrowing = self.get_object()
+        if borrowing.user != request.user:
+            raise ValidationError("You do not have access to this resource")
+        if borrowing.actual_return_date:
+            raise ValidationError("This book has already been returned.")
+        with transaction.atomic():
+            borrowing.actual_return_date = timezone.now()
+
+            serializer = self.get_serializer(borrowing)
+            borrowing.book.inventory += 1
+            borrowing.book.save()
+            borrowing.save()
+
+        return Response(
+            {"details": "Book returned successfully.", "data": serializer.data},
+            status=status.HTTP_200_OK,
+        )

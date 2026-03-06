@@ -23,4 +23,5 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/book/", include("book.urls", namespace="books")),
     path("api/users/", include("user.urls", namespace="users")),
+    path("api/borrowings/", include("borrowings.urls", namespace="borrowings")),
 ]
