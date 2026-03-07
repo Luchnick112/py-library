@@ -8,6 +8,7 @@ from rest_framework.response import Response
 
 from borrowings.models import Borrowing
 from borrowings.serializers import BorrowingSerializer, BorrowingCreateSerializer
+from services.tasks import new_borrowing_notification
 
 
 class BorrowingsViewSet(viewsets.ModelViewSet):
@@ -52,6 +53,8 @@ class BorrowingsViewSet(viewsets.ModelViewSet):
                 f"📅 Borrowed: {borrowing.borrow_date}\n"
                 f"📆 Expected return: {borrowing.expected_return_date}"
             )
+
+            new_borrowing_notification.delay(message)
 
     @action(
         detail=True,
