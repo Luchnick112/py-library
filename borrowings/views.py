@@ -8,7 +8,7 @@ from rest_framework.response import Response
 
 from borrowings.models import Borrowing
 from borrowings.serializers import BorrowingSerializer, BorrowingCreateSerializer
-from services.tasks import new_borrowing_notification
+from services.tasks import new_borrowing_notification, return_borrowing_notification
 
 
 class BorrowingsViewSet(viewsets.ModelViewSet):
@@ -75,7 +75,7 @@ class BorrowingsViewSet(viewsets.ModelViewSet):
             borrowing.book.inventory += 1
             borrowing.book.save()
             borrowing.save()
-
+            return_borrowing_notification.delay(borrowing.id)
         return Response(
             {"details": "Book returned successfully.", "data": serializer.data},
             status=status.HTTP_200_OK,
