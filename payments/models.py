@@ -16,7 +16,7 @@ class Payments(models.Model):
         max_length=7, choices=Status.choices, default=Status.PENDING
     )
     type = models.CharField(max_length=7, choices=Type.choices, default=Type.PAYMENT)
-    borrowing_id = models.ForeignKey(
+    borrowing = models.ForeignKey(
         Borrowing, on_delete=models.CASCADE, related_name="payments"
     )
     session_url = models.URLField()
