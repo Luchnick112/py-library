@@ -8,6 +8,7 @@ from rest_framework.response import Response
 
 from borrowings.models import Borrowing
 from borrowings.serializers import BorrowingSerializer, BorrowingCreateSerializer
+from payments.services import create_checkout_session
 from services.tasks import new_borrowing_notification, return_borrowing_notification
 
 
@@ -40,11 +41,15 @@ class BorrowingsViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         with transaction.atomic():
             book = serializer.validated_data["book"]
+
             if book.inventory < 1:
                 raise ValidationError("This book is currently unavailable.")
+
             book.inventory -= 1
             book.save()
+
             borrowing = serializer.save(user=self.request.user, book=book)
+            create_checkout_session(borrowing)
 
             message = (
                 f"📚 <b>New Borrowing</b>\n"
