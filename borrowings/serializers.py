@@ -3,6 +3,7 @@ from rest_framework import serializers
 
 from book.serializers import BookSerializer
 from borrowings.models import Borrowing
+from payments.serializers import PaymentsSerializer
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -14,6 +15,7 @@ class UserSerializer(serializers.ModelSerializer):
 class BorrowingSerializer(serializers.ModelSerializer):
     book = BookSerializer(read_only=True, many=False)
     user = UserSerializer(read_only=True, many=False)
+    payments = PaymentsSerializer(read_only=True, many=True)
 
     class Meta:
         model = Borrowing
@@ -24,6 +26,7 @@ class BorrowingSerializer(serializers.ModelSerializer):
             "actual_return_date",
             "book",
             "user",
+            "payments",
         )
 
 

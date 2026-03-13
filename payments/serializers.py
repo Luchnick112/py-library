@@ -3,7 +3,7 @@ from rest_framework import serializers
 from payments.models import Payments
 
 
-class StripePaymentsSerializer(serializers.Serializer):
+class PaymentsSerializer(serializers.Serializer):
     class Meta:
         model = Payments
         fields = (
