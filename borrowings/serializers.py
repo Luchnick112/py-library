@@ -31,6 +31,8 @@ class BorrowingSerializer(serializers.ModelSerializer):
 
 
 class BorrowingCreateSerializer(serializers.ModelSerializer):
+    expected_return_date = serializers.DateField(input_formats=["%d.%m.%Y", "%Y-%m-%d"])
+
     class Meta:
         model = Borrowing
         fields = (

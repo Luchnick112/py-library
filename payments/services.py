@@ -2,9 +2,10 @@ import os
 
 import stripe
 
+from app import settings
 from payments.models import Payments
 
-stripe.api_key = os.getenv("STRIPE_SECRET_KEY")
+stripe.api_key = settings.STRIPE_SECRET_KEY
 
 
 def create_checkout_session(borrowing, success_url, cancel_url):
@@ -25,6 +26,7 @@ def create_checkout_session(borrowing, success_url, cancel_url):
                 "quantity": 1,
             }
         ],
+        payment_method_types=["card"],
         mode="payment",
         success_url=success_url,
         cancel_url=cancel_url,

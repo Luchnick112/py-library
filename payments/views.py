@@ -4,6 +4,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
+from borrowings.serializers import BorrowingSerializer
 from payments.models import Payments
 from payments.serializers import PaymentsSerializer
 
@@ -40,7 +41,7 @@ class PaymentsViewSet(ModelViewSet):
             {
                 "detail": "Payment successful. "
                 "You can complete it later. "
-                "The session is valid for 24 hours."
+                "The session is valid for 24 hours.",
             },
             status=200,
         )

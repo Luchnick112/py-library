@@ -51,12 +51,18 @@ class BorrowingsViewSet(viewsets.ModelViewSet):
             book.save()
 
             borrowing = serializer.save(user=self.request.user, book=book)
+
             success_url = (
-                self.request.build_absolute_uri(reverse("payments:payment-success"))
+                self.request.build_absolute_uri(reverse("payments:payments-success"))
                 + "?session_id={CHECKOUT_SESSION_ID}"
             )
-            cancel_url = self.request.build_absolute_uri("payments:payment-cancel")
-            create_checkout_session(borrowing, success_url, cancel_url)
+            cancel_url = self.request.build_absolute_uri(
+                reverse("payments:payments-cancel")
+            )
+
+            print("SUCCESS URL:", success_url)
+            print("CANCEL URL:", cancel_url)
+            payment = create_checkout_session(borrowing, success_url, cancel_url)
 
             message = (
                 f"📚 <b>New Borrowing</b>\n"
@@ -67,6 +73,14 @@ class BorrowingsViewSet(viewsets.ModelViewSet):
             )
 
             new_borrowing_notification.delay(message)
+
+            return Response(
+                {
+                    "borrowing": BorrowingSerializer(borrowing).data,
+                    "checkout_url": payment.session_url,
+                },
+                status=status.HTTP_201_CREATED,
+            )
 
     @action(
         detail=True,
