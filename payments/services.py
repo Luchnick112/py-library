@@ -7,7 +7,7 @@ from payments.models import Payments
 stripe.api_key = os.getenv("STRIPE_SECRET_KEY")
 
 
-def create_checkout_session(borrowing):
+def create_checkout_session(borrowing, success_url, cancel_url):
     duration = borrowing.expected_return_date - borrowing.borrow_date
     days = max(duration.days, 1)
     total_price = borrowing.book.daily_fee * days
@@ -26,8 +26,8 @@ def create_checkout_session(borrowing):
             }
         ],
         mode="payment",
-        success_url="http://localhost:8000/api/payments/success?session_id={CHECKOUT_SESSION_ID}",
-        cancel_url="http://localhost:8000/api/payments/cancel",
+        success_url=success_url,
+        cancel_url=cancel_url,
     )
 
     payment = Payments.objects.create(

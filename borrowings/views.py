@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
@@ -27,6 +28,7 @@ class BorrowingsViewSet(viewsets.ModelViewSet):
         queryset = self.queryset.all()
         user_id = self.request.query_params.get("user_id")
         is_active = self.request.query_params.get("is_active")
+
         if is_active == "true":
             queryset = queryset.filter(actual_return_date__isnull=True)
         if is_active == "false":
@@ -49,7 +51,12 @@ class BorrowingsViewSet(viewsets.ModelViewSet):
             book.save()
 
             borrowing = serializer.save(user=self.request.user, book=book)
-            create_checkout_session(borrowing)
+            success_url = (
+                self.request.build_absolute_uri(reverse("payments:payment-success"))
+                + "?session_id={CHECKOUT_SESSION_ID}"
+            )
+            cancel_url = self.request.build_absolute_uri("payments:payment-cancel")
+            create_checkout_session(borrowing, success_url, cancel_url)
 
             message = (
                 f"📚 <b>New Borrowing</b>\n"
@@ -69,18 +76,23 @@ class BorrowingsViewSet(viewsets.ModelViewSet):
     )
     def return_act(self, request, *args, **kwargs):
         borrowing = self.get_object()
+
         if borrowing.user != request.user:
             raise ValidationError("You do not have access to this resource")
         if borrowing.actual_return_date:
             raise ValidationError("This book has already been returned.")
+
         with transaction.atomic():
             borrowing.actual_return_date = timezone.now()
 
-            serializer = self.get_serializer(borrowing)
             borrowing.book.inventory += 1
             borrowing.book.save()
             borrowing.save()
+
+            serializer = self.get_serializer(borrowing)
+
             return_borrowing_notification.delay(borrowing.id)
+
         return Response(
             {"details": "Book returned successfully.", "data": serializer.data},
             status=status.HTTP_200_OK,

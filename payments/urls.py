@@ -1,6 +1,10 @@
-from os import path
+from rest_framework import routers
 
-urlpatterns = [
-    path("success/", "success_view", name="success"),
-    path("cancel/", "cancel_view", name="cancel"),
-]
+from payments.views import PaymentsViewSet
+
+app_name = "payments"
+
+router = routers.DefaultRouter()
+router.register("", PaymentsViewSet, basename="payments")
+
+urlpatterns = router.urls
