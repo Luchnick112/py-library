@@ -8,20 +8,31 @@ from payments.models import Payments
 stripe.api_key = settings.STRIPE_SECRET_KEY
 
 
-def create_checkout_session(borrowing, success_url, cancel_url):
-    duration = borrowing.expected_return_date - borrowing.borrow_date
-    days = max(duration.days, 1)
-    total_price = borrowing.book.daily_fee * days
+def create_checkout_session(
+    borrowing,
+    success_url,
+    cancel_url,
+    payment_type="PAYMENT",
+    session=None,
+    session_id=None,
+    custom_amount=None,
+    product_name=None,
+):
+    if custom_amount:
+        total_price = custom_amount
+    else:
+        duration = borrowing.expected_return_date - borrowing.borrow_date
+        days = max(duration.days, 1)
+        total_price = borrowing.book.daily_fee * days
 
+    name = product_name or borrowing.book.title
     session = stripe.checkout.Session.create(
         line_items=[
             {
                 "price_data": {
                     "currency": "usd",
-                    "product_data": {
-                        "name": borrowing.book.title,
-                    },
-                    "unit_amount": int(total_price * 100),
+                    "product_data": {"name": name},
+                    "unit_amount": int(float(total_price * 100)),
                 },
                 "quantity": 1,
             }
@@ -34,7 +45,7 @@ def create_checkout_session(borrowing, success_url, cancel_url):
 
     payment = Payments.objects.create(
         status=Payments.Status.PENDING,
-        type=Payments.Type.PAYMENT,
+        type=payment_type,
         borrowing=borrowing,
         session_url=session.url,
         session_id=session.id,

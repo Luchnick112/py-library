@@ -7,6 +7,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from app import settings
 from borrowings.models import Borrowing
 from borrowings.serializers import BorrowingSerializer, BorrowingCreateSerializer
 from payments.services import create_checkout_session
@@ -102,6 +103,40 @@ class BorrowingsViewSet(viewsets.ModelViewSet):
             borrowing.book.inventory += 1
             borrowing.book.save()
             borrowing.save()
+
+            overdue_date = borrowing.actual_return_date - borrowing.expected_return_date
+            overdue_days = overdue_date.days
+
+            if overdue_days > 0:
+                fine_amount = (
+                    overdue_days * borrowing.book.daily_fee * settings.FINE_MULTIPLIER
+                )
+
+                success_url = (
+                    self.request.build_absolute_uri(
+                        reverse("payments:payments-success")
+                    )
+                    + "?session_id={CHECKOUT_SESSION_ID}"
+                )
+                cancel_url = self.request.build_absolute_uri(
+                    reverse("payments:payments-cancel")
+                )
+                payment = create_checkout_session(
+                    borrowing,
+                    success_url,
+                    cancel_url,
+                    payment_type="FINE",
+                    custom_amount=fine_amount,
+                    product_name=f"Fine for overdue: {borrowing.book.title}",
+                )
+                return Response(
+                    {
+                        "detail": "Book returned with fine",
+                        "fine_amount": fine_amount,
+                        "checkout_url": payment.session_url,
+                    },
+                    status=status.HTTP_200_OK,
+                )
 
             serializer = self.get_serializer(borrowing)
 

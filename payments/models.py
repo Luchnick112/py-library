@@ -24,4 +24,4 @@ class Payments(models.Model):
     money_to_pay = models.DecimalField(max_digits=10, decimal_places=2)
 
     def __str__(self):
-        return self.session_id - self.type - self.money_to_pay
+        return f"self.session_id - self.type - self.money_to_pay"
