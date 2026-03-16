@@ -72,6 +72,7 @@ cover/
 *.mo
 
 # Django stuff:
+data.json
 
 # Flask stuff:
 instance/
