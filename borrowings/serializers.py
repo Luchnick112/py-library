@@ -6,7 +6,7 @@ from borrowings.models import Borrowing
 from payments.serializers import PaymentsSerializer
 
 
-class UserSerializer(serializers.ModelSerializer):
+class BorrowingUserSerializer(serializers.ModelSerializer):
     class Meta:
         model = get_user_model()
         fields = ("id", "email")
@@ -14,7 +14,7 @@ class UserSerializer(serializers.ModelSerializer):
 
 class BorrowingSerializer(serializers.ModelSerializer):
     book = BookSerializer(read_only=True, many=False)
-    user = UserSerializer(read_only=True, many=False)
+    user = BorrowingUserSerializer(read_only=True, many=False)
     payments = PaymentsSerializer(read_only=True, many=True)
 
     class Meta:

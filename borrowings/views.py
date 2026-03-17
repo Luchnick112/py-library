@@ -1,11 +1,19 @@
 from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+    extend_schema_view,
+    inline_serializer,
+)
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework import serializers
 
 from app import settings
 from borrowings.models import Borrowing
@@ -14,6 +22,57 @@ from payments.services import create_checkout_session
 from services.tasks import new_borrowing_notification, return_borrowing_notification
 
 
+@extend_schema_view(
+    list=extend_schema(
+        summary="List borrowings",
+        description=(
+            "Return borrowings available to the current user. "
+            "Regular users see only their own records. Staff users can see all "
+            "borrowings and may also filter by `user_id`."
+        ),
+        parameters=[
+            OpenApiParameter(
+                name="is_active",
+                type=bool,
+                location=OpenApiParameter.QUERY,
+                description=(
+                    "Filter borrowings by return status. "
+                    "`true` for active borrowings, `false` for returned ones."
+                ),
+            ),
+            OpenApiParameter(
+                name="user_id",
+                type=int,
+                location=OpenApiParameter.QUERY,
+                description="Filter by user id. Available for staff users.",
+            ),
+        ],
+        responses={200: BorrowingSerializer(many=True)},
+    ),
+    retrieve=extend_schema(
+        summary="Retrieve borrowing",
+        description="Return a single borrowing with nested book, user, and payments.",
+        responses={200: BorrowingSerializer},
+    ),
+    create=extend_schema(
+        summary="Create borrowing",
+        description=(
+            "Create a new borrowing for the authenticated user, decrease book "
+            "inventory, and create a Stripe checkout session for the payment."
+        ),
+        request=BorrowingCreateSerializer,
+        responses={
+            201: inline_serializer(
+                name="BorrowingCreateResponse",
+                fields={
+                    "borrowing": BorrowingSerializer(),
+                    "checkout_url": serializers.URLField(),
+                },
+            ),
+            400: OpenApiResponse(description="Validation error or book unavailable."),
+        },
+    ),
+)
 class BorrowingsViewSet(viewsets.ModelViewSet):
     serializer_class = BorrowingSerializer
     queryset = Borrowing.objects.select_related("user", "book")
@@ -101,6 +160,32 @@ class BorrowingsViewSet(viewsets.ModelViewSet):
         methods=["post"],
         permission_classes=[IsAuthenticated],
         url_path="return",
+    )
+    @extend_schema(
+        summary="Return borrowed book",
+        description=(
+            "Mark a borrowing as returned. If the return is overdue, the endpoint "
+            "creates a fine payment session and returns its checkout URL. "
+            "If there is no overdue fine, the endpoint just confirms the return."
+        ),
+        request=None,
+        responses={
+            200: inline_serializer(
+                name="BorrowingReturnResponse",
+                fields={
+                    "detail": serializers.CharField(required=False),
+                    "details": serializers.CharField(required=False),
+                    "fine_amount": serializers.DecimalField(
+                        max_digits=10, decimal_places=2, required=False
+                    ),
+                    "checkout_url": serializers.URLField(required=False),
+                    "data": BorrowingSerializer(required=False),
+                },
+            ),
+            400: OpenApiResponse(
+                description="Borrowing already returned or not accessible to the user."
+            ),
+        },
     )
     def return_act(self, request, *args, **kwargs):
         borrowing = self.get_object()

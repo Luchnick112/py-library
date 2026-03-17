@@ -54,6 +54,97 @@ Base API path: `http://127.0.0.1:8000/api/`
 - `doc/swagger/` - Swagger UI
 - `doc/redoc/` - Redoc UI
 
+## Custom Endpoints
+
+### `POST /api/borrowings/`
+
+Creates a borrowing for the authenticated user.
+
+Request body:
+
+```json
+{
+  "book": 1,
+  "expected_return_date": "2026-03-25"
+}
+```
+
+Behavior:
+
+- validates book availability
+- decreases book inventory by 1
+- creates a borrowing record
+- creates a Stripe checkout session for the payment
+
+Response:
+
+```json
+{
+  "borrowing": {
+    "id": 1,
+    "borrow_date": "2026-03-17",
+    "expected_return_date": "2026-03-25",
+    "actual_return_date": null,
+    "book": {},
+    "user": {},
+    "payments": []
+  },
+  "checkout_url": "https://checkout.stripe.com/..."
+}
+```
+
+### `POST /api/borrowings/{id}/return/`
+
+Returns a borrowed book.
+
+Behavior:
+
+- marks `actual_return_date`
+- increases book inventory by 1
+- if the book is overdue, creates a fine payment session
+- if there is no overdue fine, returns the updated borrowing
+
+Possible response without fine:
+
+```json
+{
+  "details": "Book returned successfully.",
+  "data": {}
+}
+```
+
+Possible response with fine:
+
+```json
+{
+  "detail": "Book returned with fine",
+  "fine_amount": 10.0,
+  "checkout_url": "https://checkout.stripe.com/..."
+}
+```
+
+### `GET /api/payments/success/?session_id=<stripe_session_id>`
+
+Confirms a successful Stripe payment.
+
+Parameters:
+
+- `session_id` - required Stripe Checkout Session ID
+
+Behavior:
+
+- checks the Stripe session status
+- marks the local payment as `PAID` when Stripe returns `paid`
+
+### `GET /api/payments/cancel/`
+
+Cancel redirect endpoint for Stripe checkout.
+
+Behavior:
+
+- returns a cancellation message
+- does not update payment status
+
 ## Permissions and Behavior
 
 - Unauthenticated users can create an account and obtain JWT tokens.
