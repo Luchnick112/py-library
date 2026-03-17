@@ -16,7 +16,7 @@ def overdue_borrowing_notification() -> str:
     """Notification if expected_return_date is today or earlier and the book is still not returned"""
     today = timezone.now().date()
     overdue_borrowings = Borrowing.objects.filter(
-        expected_return_date__gte=today, actual_return_date__isnull=True
+        expected_return_date__lt=today, actual_return_date__isnull=True
     )
     if not overdue_borrowings.exists():
         return "No overdue borrowings found."

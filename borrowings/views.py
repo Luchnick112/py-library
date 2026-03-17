@@ -61,8 +61,6 @@ class BorrowingsViewSet(viewsets.ModelViewSet):
                 reverse("payments:payments-cancel")
             )
 
-            print("SUCCESS URL:", success_url)
-            print("CANCEL URL:", cancel_url)
             payment = create_checkout_session(borrowing, success_url, cancel_url)
 
             message = (
@@ -75,13 +73,28 @@ class BorrowingsViewSet(viewsets.ModelViewSet):
 
             new_borrowing_notification.delay(message)
 
-            return Response(
-                {
-                    "borrowing": BorrowingSerializer(borrowing).data,
-                    "checkout_url": payment.session_url,
-                },
-                status=status.HTTP_201_CREATED,
-            )
+            return borrowing, payment
+            # Response(
+            #     {
+            #         "borrowing": BorrowingSerializer(borrowing).data,
+            #         "checkout_url": payment.session_url,
+            #     },
+            #     status=status.HTTP_201_CREATED,
+            # )
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        borrowing, payment = self.perform_create(serializer)
+        headers = self.get_success_headers(serializer.data)
+        return Response(
+            {
+                "borrowing": BorrowingSerializer(borrowing).data,
+                "checkout_url": payment.session_url,
+            },
+            status=status.HTTP_201_CREATED,
+            headers=headers,
+        )
 
     @action(
         detail=True,
